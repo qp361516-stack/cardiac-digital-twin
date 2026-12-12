@@ -69,7 +69,7 @@ where \(S_{\mathrm{all},k}\) is the arithmetic mean of the metabolic, mechanical
 
 Reaction reference medians, disease-level raw-DSES anchors, and the 1–100 disease signature values are recalculated using the revised formula. Old reference caches are rejected automatically.
 
-**The existing Expected-DSES Random Forest and 28-class classifier were trained using the previous DSES calculation. They must be retrained before predictions can be used.** Runtime checks block incompatible models rather than silently combining them with new DSES features. The Expected-DSES training workflow must create \`models/expected_dses/disease_dses_model_meta.json\` with \`{"dses_formula_version": 2}\` only after the revised Expected-DSES model and its preprocessing artifacts have been trained and saved. The final classifier training routine records the same formula version in its metadata. Re-run the benchmark with held-out examples before reporting updated performance.
+The existing Expected-DSES Random Forest and 28-class classifier were trained using the previous DSES calculation. A temporary compatibility mode allows these older artifacts to run while retraining is postponed, but their outputs are **not recalibrated or validated** for the revised DSES features. Disease rankings and probabilities should therefore be treated as experimental, and the earlier 97.20% in-silico benchmark must not be presented as performance of this revised pipeline. The Streamlit app displays this limitation. When retraining is completed, save formula-version metadata (dses_formula_version: 2) with both model pipelines and evaluate the revised system on held-out data before reporting updated performance.
 
 ## Limitations
 
