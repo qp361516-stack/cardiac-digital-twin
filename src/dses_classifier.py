@@ -275,7 +275,6 @@ def predict_patient(patient: dict, refs=None) -> pd.DataFrame:
     if refs is None:
         ref_candidates = [
             PROJECT_ROOT / "data" / "reference" / "cardiac_disease_reference.xlsx",
-            PROJECT_ROOT / "data" / "reference" / "cardiac_disease_reference.xlsx",
         ]
         ref_path = next((p for p in ref_candidates if p.exists()), None)
         if ref_path is None:

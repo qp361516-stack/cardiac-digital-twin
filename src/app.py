@@ -276,7 +276,7 @@ else:
 
     st.write(
         "Expected Python modules and trained model artifacts either "
-        "beside app.py or inside `pkl+joblib/`:"
+        "in the `src/` and `models/` directories:"
     )
 
     for filename in missing:
