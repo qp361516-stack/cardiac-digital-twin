@@ -393,8 +393,7 @@ def build_training_references(workbook_path):
             )
             q = (
                 atp_fraction
-                * calcium_factor
-
+                * calcium_hr_ratio
             )
             dg = -50000.0 + R_GAS * TEMPERATURE_K * np.log(
                 np.maximum(q, 1e-12)
