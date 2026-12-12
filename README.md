@@ -42,7 +42,7 @@ pip install -r requirements.txt
 streamlit run src/app.py
 ```
 
-On first run, the application downloads the literature-conditioned reference workbook from the original public repository into `data/reference/` and creates a local cache under `models/reference/`. The large Expected-DSES Random Forest and final classifier are retrieved from the original repository's `v1.0` GitHub Release when they are not available locally. Internet access is therefore required on first run.
+On first run, the application downloads the literature-conditioned reference workbook from the original public repository into `data/reference/` and creates a local cache under `models/reference/`. The large Expected-DSES Random Forest is retrieved from the original repository's `v1.0` GitHub Release. The final classifier is retrieved from the exact root-level model file used by the original application. Both are downloaded when they are not available locally. Internet access is therefore required on first run.
 
 ## Data and model provenance
 

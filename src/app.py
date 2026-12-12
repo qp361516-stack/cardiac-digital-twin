@@ -66,14 +66,14 @@ PROJECT_ROOT = BASE_DIR.parent
 # app.py or inside the repository's pkl+joblib folder.
 SEARCH_DIRS = [BASE_DIR, PROJECT_ROOT, PROJECT_ROOT / "models" / "classifiers", PROJECT_ROOT / "models" / "expected_dses", PROJECT_ROOT / "models" / "reference"]
 
-# GitHub Release assets used when the large models are not stored locally.
+# Model artifacts retrieved from the unchanged source repository when not stored locally.
 RELEASE_BASE = (
     "https://github.com/qp361516-stack/turbo-broccoli/"
     "releases/download/v1.0/"
 )
 RELEASE_ASSETS = {
     "final_28class_dses_classifier.joblib": (
-        RELEASE_BASE + "final_28class_dses_classifier.joblib"
+        "https://raw.githubusercontent.com/qp361516-stack/turbo-broccoli/main/final_28class_dses_classifier%281%29%20%281%29.joblib"
     ),
     "disease_dses_rf.joblib": (
         RELEASE_BASE + "disease_dses_rf.joblib"
