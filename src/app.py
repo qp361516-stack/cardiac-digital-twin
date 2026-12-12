@@ -638,7 +638,7 @@ st.markdown(
 
 with st.expander("Runtime file check", expanded=False):
     st.write("Digital Twin:", str(resolved_modules["digital_twin.py"]))
-    st.write("Final ML module:", str(resolved_modules["ml_final_28class_FIXED.py"]))
+    st.write("DSES classifier module:", str(resolved_modules["dses_classifier.py"]))
     for name, path in resolved_artifacts.items():
         st.write(f"{name}:", str(path))
 
