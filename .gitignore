@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Generated reference cache and downloads
+models/reference/*cache*.pkl
+models/reference/*.tmp
+
+# Local files
+*.log
+.DS_Store
+Thumbs.db

@@ -8,6 +8,7 @@ from typing import Dict, Any
 import os
 import re
 import pickle
+import urllib.request
 import pandas as pd
 from pathlib import Path
 SOFT_FLOOR = 1e-6
@@ -1139,6 +1140,14 @@ DEFAULT_CACHE = PROJECT_ROOT / "models" / "reference" / "digital_twin_reference_
 def build_or_load_references(workbook_path=None, cache_path=None):
     workbook_path = str(workbook_path or DEFAULT_REFERENCE_WORKBOOK)
     cache_path = str(cache_path or DEFAULT_CACHE)
+    Path(workbook_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
+    if not Path(workbook_path).exists():
+        source_url = "https://raw.githubusercontent.com/qp361516-stack/turbo-broccoli/main/Cardiac_Disease_Synchronized_Dataset_Patient_1_Literature_Conditioned_CLEAN.xlsx"
+        try:
+            urllib.request.urlretrieve(source_url, workbook_path)
+        except Exception as exc:
+            raise FileNotFoundError(f"Could not download the required literature-conditioned reference workbook from {source_url}: {exc}") from exc
 
     required_keys = {
         "reaction_references",

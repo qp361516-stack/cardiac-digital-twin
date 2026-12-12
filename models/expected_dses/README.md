@@ -1,0 +1,1 @@
+The expected-DSES Random Forest model is distributed as a large asset in the original turbo-broccoli v1.0 GitHub Release and downloaded by src/app.py when absent. The model-column and median preprocessing artifacts are stored in this folder.
