@@ -72,6 +72,60 @@ jobs:
           if not hasattr(expected_dses_model, "predict"):
               raise RuntimeError("Expected-DSES artifact has no predict method.")
 
+          feature_names = getattr(classifier, "feature_names_in_", None)
+          importances = getattr(classifier, "feature_importances_", None)
+          if feature_names is None or importances is None:
+              raise RuntimeError(
+                  "The saved classifier does not expose feature names and importances."
+              )
+          if len(feature_names) != len(importances):
+              raise RuntimeError(
+                  "Classifier feature names and importances have different lengths."
+              )
+
+          # Group features according to the exact prefixes used by build_features().
+          grouped = {
+              "DSES (patient + expected + signed residual)": [],
+              "Global reaction stress": [],
+              "Digital Twin physiology": [],
+              "Raw clinical inputs": [],
+          }
+          for name, importance in zip(feature_names, importances):
+              name = str(name)
+              if name.startswith(("P_", "E_", "R_")):
+                  group = "DSES (patient + expected + signed residual)"
+              elif name in {
+                  "G_Metabolic Stress",
+                  "G_Mechanical Stress",
+                  "G_Thermodynamic Stress",
+                  "G_ATP Stress",
+                  "G_Entropy Stress",
+              }:
+                  group = "Global reaction stress"
+              elif name in {"G_EF", "G_MAP", "G_CO", "G_RPP", "G_SV"}:
+                  group = "Digital Twin physiology"
+              else:
+                  group = "Raw clinical inputs"
+              grouped[group].append(float(importance))
+
+          total_importance = float(sum(float(x) for x in importances))
+          if total_importance <= 0:
+              raise RuntimeError("Classifier feature importances sum to zero.")
+
+          print("=== ExtraTrees impurity-based feature importance ===")
+          print(f"Classifier input feature count: {len(feature_names)}")
+          for group, values in grouped.items():
+              group_sum = sum(values)
+              share = 100.0 * group_sum / total_importance
+              print(
+                  f"{group}: {len(values)} features; "
+                  f"importance share = {share:.4f}%"
+              )
+          print(
+              "Note: these are normalized model feature-importance shares, "
+              "not direct probability contributions or causal effects."
+          )
+
           print(f"Python model-load check passed.")
           print(f"scikit-learn: {sklearn.__version__}")
           print(f"Final classifier classes: {len(classes)}")
