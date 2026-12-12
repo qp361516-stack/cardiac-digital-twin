@@ -1,10 +1,4 @@
-"""
-Independent PTB-XL+/12SL ECG evidence layer for the Cardio-Thermodynamic DSES app.
-
-The ECG model predicts broad PTB-XL diagnostic superclasses (NORM, MI, STTC, CD, HYP).
-It does NOT pretend those five classes are equivalent to the app's individual diseases.
-Disease-level use is limited to an explicitly defined compatibility layer.
-"""
+"""Adds broad ECG superclass evidence using an explicit disease-compatibility mapping."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -35,7 +29,6 @@ ECG_DISEASE_COMPATIBILITY = {
     "CPVT": {"CD": 1.0},
 }
 
-
 def _softmax(log_scores: Mapping[str, float]) -> Dict[str, float]:
     names = list(log_scores)
     values = np.asarray([float(log_scores[n]) for n in names], dtype=float)
@@ -47,7 +40,6 @@ def _softmax(log_scores: Mapping[str, float]) -> Dict[str, float]:
         return {n: p for n in names}
     return {n: float(v / denom) for n, v in zip(names, ex)}
 
-
 def load_model(model_path: str | Path) -> dict:
     path = Path(model_path)
     with path.open("r", encoding="utf-8") as f:
@@ -55,7 +47,6 @@ def load_model(model_path: str | Path) -> dict:
     if artifact.get("classes") != ECG_CLASSES:
         raise ValueError("ECG artifact classes do not match the expected PTB-XL classes.")
     return artifact
-
 
 def _prepare_row(feature_df: pd.DataFrame, artifact: dict, age: float, biological_sex: str) -> pd.DataFrame:
     required = list(artifact["feature_columns"])
@@ -76,7 +67,6 @@ def _prepare_row(feature_df: pd.DataFrame, artifact: dict, age: float, biologica
         row[col] = row[col].fillna(float(medians.get(col, 0.0)))
     return row
 
-
 def predict_superclass_probabilities(feature_df: pd.DataFrame, artifact: dict, age: float, biological_sex: str) -> Dict[str, float]:
     row = _prepare_row(feature_df, artifact, age, biological_sex)
     out = {}
@@ -86,14 +76,12 @@ def predict_superclass_probabilities(feature_df: pd.DataFrame, artifact: dict, a
         out[cls] = float(np.clip(raw, 1e-6, 1.0 - 1e-6))
     return out
 
-
 def disease_ecg_support(disease: str, superclass_probabilities: Mapping[str, float]) -> Optional[float]:
     weights = ECG_DISEASE_COMPATIBILITY.get(disease)
     if not weights:
         return None
     support = sum(float(w) * float(superclass_probabilities.get(c, 0.0)) for c, w in weights.items())
     return float(np.clip(support, 1e-4, 1.0))
-
 
 def fuse_dses_and_ecg(dses_probabilities: Mapping[str, float], superclass_probabilities: Mapping[str, float], strength: float = 0.75) -> pd.DataFrame:
     scores = {}
