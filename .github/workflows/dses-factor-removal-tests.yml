@@ -18,5 +18,7 @@ jobs:
           python-version: "3.12"
       - name: Install test dependencies
         run: python -m pip install --upgrade pip numpy pandas openpyxl
+      - name: Check Python syntax
+        run: python -m compileall -q src tests
       - name: Run DSES regression tests
         run: python -m unittest discover -s tests -p "test_dses_without_literature_factor.py" -v
