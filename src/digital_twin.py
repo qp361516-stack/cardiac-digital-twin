@@ -302,7 +302,7 @@ def compute_common_layer(
 
 def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
     hr = common["HR"]
-    # Stored for clarity; common layer does not mutate HR.
+    # Keep HR in the shared results; this calculation does not change it.
     _ = hr
 
     atp_fraction = common["ATP Utilization Fraction"]
@@ -313,7 +313,7 @@ def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
     chemical_power = common["Chemical Power (W)"]
     mechanical_energy = common["Mechanical Energy Demand (J/min)"]
 
-    # These are the same pathway allocations used in the source DT.
+    # Use the pathway allocations from the original Digital Twin.
     reaction_energy = {
         "Metabolism": chemical_power * 60.0,
         "ATP Utilization": mechanical_energy,
@@ -403,10 +403,8 @@ def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
 # Build reference values from the workbook
 
 def build_training_references(workbook_path):
-    """
-    Reconstruct the fixed reaction reference medians and the
-    disease-specific raw-DSES medians from the same CLEAN workbook
-    used to construct the DSES training layer.
+    """Build reaction reference medians and disease-specific raw-DSES medians
+    from the literature-conditioned workbook used by the model.
     """
     if not os.path.exists(workbook_path):
         raise FileNotFoundError(
@@ -754,7 +752,7 @@ def build_training_references(workbook_path):
     return result
 
 def load_reference_bundle():
-    # Prefer a cached fixed reference bundle.
+    # Use the saved reference bundle when it is available.
     if os.path.exists(REFERENCE_CACHE):
         try:
             with open(REFERENCE_CACHE, "rb") as fh:
