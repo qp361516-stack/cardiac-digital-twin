@@ -1,42 +1,6 @@
-# ============================================================
-# app.py
-# Cardiac DSES Digital Twin - FINAL 28-CLASS ARCHITECTURE
-#
-# This app uses the final multiclass architecture:
-#
-#   Patient at rest
-#        ↓
-#   Digital Twin
-#        ↓
-#   28 Patient-DSES values
-#        +
-#   Conditional Expected-DSES RF
-#        ↓
-#   28 Expected-DSES values
-#        ↓
-#   28 DSES residuals
-#        +
-#   5 global stress features
-#        +
-#   5 Digital-Twin physiological features
-#        +
-#   compact clinical feature layer
-#        ↓
-#   Final 28-class ExtraTrees classifier
-#        ↓
-#   28 disease probabilities
-#
-# IMPORTANT:
-# - This replaces the older 50/50 DT + ML ranking.
-# - This replaces the older Student-t DSES-distance ranking.
-# - Disease is the prediction target, not a final classifier input.
-# - Patient is assumed to be at rest.
-# - Smoking is fixed to NO.
-#
-# STYLING-ONLY REVISION: all model / loading / prediction logic below is
-# unchanged. Only the visual presentation (CSS, colours, tabs, charts)
-# has been modified.
-# ============================================================
+# Streamlit interface for the 28-class Cardiac DSES Digital Twin.
+# It combines DSES, cardiac physiology and clinical inputs for a resting patient.
+# This is a research prototype; smoking is fixed to NO.
 
 from pathlib import Path
 import sys
@@ -49,24 +13,16 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-
-# ============================================================
-# 1. ROBUST PATH
-# ============================================================
+# Project paths
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
 
+# Model files
 
-# ============================================================
-# 2. ROBUST MODEL / ARTIFACT PATHS
-# ============================================================
-
-# Python modules and trained artifacts may be stored either beside
-# app.py or inside the repository's pkl+joblib folder.
 SEARCH_DIRS = [BASE_DIR, PROJECT_ROOT, PROJECT_ROOT / "models" / "classifiers", PROJECT_ROOT / "models" / "expected_dses", PROJECT_ROOT / "models" / "reference"]
 
-# Model artifacts retrieved from the unchanged source repository when not stored locally.
+# Download missing model files from the original repository when needed.
 RELEASE_BASE = (
     "https://github.com/qp361516-stack/turbo-broccoli/"
     "releases/download/v1.0/"
@@ -82,8 +38,7 @@ RELEASE_ASSETS = {
 DOWNLOAD_DIR = Path(tempfile.gettempdir()) / "cardiac_dses_models"
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-# Accept the exact classifier filename currently present in your repository,
-# as well as the standard filename and the previous duplicate-suffix variants.
+# Accept the current classifier name and the cleaned name.
 CLASSIFIER_CANDIDATES = [
     "cardiac_dses_28class_classifier.joblib",
     "final_28class_dses_classifier.joblib",
@@ -130,8 +85,7 @@ REQUIRED_MODULES = [
     "dses_classifier.py",
 ]
 
-# These are mandatory. Feature columns are optional because they can be
-# reconstructed from sklearn's feature_names_in_ on the saved classifier.
+# The saved classifier can provide feature names if the separate file is absent.
 REQUIRED_ARTIFACTS = [
     "disease_dses_rf.joblib",
     "disease_dses_model_columns.joblib",
@@ -149,7 +103,7 @@ for filename in REQUIRED_MODULES:
     else:
         resolved_modules[filename] = path
 
-# Resolve/download the large Expected-DSES RF first.
+# Load the Expected-DSES Random Forest, downloading it when needed.
 rf_path, rf_error = ensure_release_asset("disease_dses_rf.joblib")
 if rf_path is not None:
     resolved_artifacts["disease_dses_rf.joblib"] = rf_path
@@ -166,8 +120,7 @@ for filename in [
     else:
         resolved_artifacts[filename] = path
 
-# Resolve the classifier from any supported local filename first; if none is
-# available, fall back to the standard GitHub Release asset.
+# Use a local classifier when available; otherwise download the release copy.
 classifier_path = None
 for candidate in CLASSIFIER_CANDIDATES:
     path = resolve_file(candidate)
@@ -180,8 +133,7 @@ if classifier_path is None:
         missing.append(f"pkl+joblib/final_28class_dses_classifier.joblib (Release download failed: {classifier_error})")
 resolved_artifacts["final_28class_dses_classifier.joblib"] = classifier_path
 
-# Feature-column file is optional; we will reconstruct it from the classifier
-# below when necessary.
+# Feature names can be recovered from the classifier if their file is missing.
 feature_cols_path = None
 for candidate in FEATURE_COLUMN_CANDIDATES:
     path = resolve_file(candidate)
@@ -191,18 +143,11 @@ for candidate in FEATURE_COLUMN_CANDIDATES:
 if feature_cols_path is not None:
     resolved_artifacts["final_28class_feature_columns.joblib"] = feature_cols_path
 
-
-# ============================================================
-# 3. IMPORT MODEL MODULES
-# ============================================================
+# Load the model modules
 
 if not missing:
     try:
-        # Add the directories containing the runtime Python modules.
-        # This supports both repository layouts:
-        #   /app.py + /digital_twin.py + /ml_final_28class_FIXED.py
-        # and
-        #   /app.py + /pkl+joblib/{digital_twin.py, ml_final_28class_FIXED.py}
+        # Add the module folders to Python's import path before importing them.
         for module_path in resolved_modules.values():
             if module_path.parent.exists():
                 sys.path.insert(0, str(module_path.parent))
@@ -215,7 +160,7 @@ if not missing:
 
         import dses_classifier as _ml_runtime
 
-        # Point the runtime module at the actual artifact locations.
+        # Give the classifier the artifact paths resolved above.
         _ml_runtime.RF_PATH = resolved_artifacts[
             "disease_dses_rf.joblib"
         ]
@@ -229,8 +174,7 @@ if not missing:
             "final_28class_dses_classifier.joblib"
         ]
 
-        # The feature-column artifact is optional. If it is missing, recover
-        # the exact training feature names from the saved sklearn classifier.
+        # Reuse the feature names saved in the classifier when no separate file exists.
         if "final_28class_feature_columns.joblib" in resolved_artifacts:
             _ml_runtime.FEATURE_COLS_PATH = resolved_artifacts[
                 "final_28class_feature_columns.joblib"
@@ -284,13 +228,9 @@ else:
 
     st.stop()
 
+# Page setup and theme
 
-# ============================================================
-# 4. PAGE CONFIG  (+ VISUAL THEME)
-# ============================================================
-
-# set_page_config may already have been called above in an error
-# branch. In normal execution, it has not been called yet.
+# Error branches set the page configuration before stopping.
 try:
     st.set_page_config(
         page_title="Cardiac DSES Digital Twin",
@@ -300,7 +240,7 @@ try:
 except Exception:
     pass
 
-# ---------- Theme detection ----------
+# Detect the active theme
 def _detect_dark_theme():
     """True when Streamlit is rendering in dark mode."""
     try:
@@ -312,11 +252,10 @@ def _detect_dark_theme():
     except Exception:
         return False
 
-
 IS_DARK = _detect_dark_theme()
 
-# ---------- Colour palette ----------
-# A restrained clinical dashboard palette with readable light/dark themes.
+# Dashboard colours
+# Keep the dashboard colours readable in both light and dark mode.
 NAVY = "#17324D"
 RED = "#D6534A"
 TEAL = "#138577"
@@ -553,7 +492,6 @@ for _token, _value in {
 
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
-
 def style_fig(fig, height=None):
     """Apply the shared chart look. Background and text colours are paired."""
     fig.update_layout(
@@ -592,11 +530,9 @@ def style_fig(fig, height=None):
         fig.update_layout(height=height)
     return fig
 
-
 def _hex_to_rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-
 
 def _blend(stops, t):
     """Interpolate an (r, g, b) colour along evenly spaced hex stops."""
@@ -609,7 +545,6 @@ def _blend(stops, t):
     b = _hex_to_rgb(stops[i + 1])
     return tuple(round(a[k] + (b[k] - a[k]) * f) for k in range(3))
 
-
 def gradient_css(values, stops, vmin, vmax):
     """Per-cell CSS background gradient (replaces matplotlib-based Styler.background_gradient)."""
     out = []
@@ -621,7 +556,6 @@ def gradient_css(values, stops, vmin, vmax):
         text = "#1F2A44" if (0.299 * r + 0.587 * g + 0.114 * b) > 140 else "#FFFFFF"
         out.append(f"background-color: rgb({r},{g},{b}); color: {text}")
     return out
-
 
 st.markdown(
     """
@@ -642,15 +576,11 @@ with st.expander("Runtime file check", expanded=False):
     for name, path in resolved_artifacts.items():
         st.write(f"{name}:", str(path))
 
-
-# ============================================================
-# 5. REFERENCES / DISEASES
-# ============================================================
+# Reference data and supported diseases
 
 @st.cache_resource(show_spinner=False)
 def get_references():
-    # If the Digital Twin module lives in pkl+joblib, its default
-    # reference workbook/cache are resolved relative to that folder.
+    # Keep downloaded reference data and its cache in the project folders.
     workbook = PROJECT_ROOT / "data" / "reference" / "cardiac_disease_reference.xlsx"
     cache = PROJECT_ROOT / "models" / "reference" / "digital_twin_reference_cache.pkl"
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -663,7 +593,6 @@ def get_references():
 
     return build_or_load_references()
 
-
 @st.cache_resource(show_spinner=False)
 def get_diseases():
     return [
@@ -671,7 +600,6 @@ def get_diseases():
         for disease in DISEASE_REACTION_MAP.keys()
         if str(disease).strip().lower() != "healthy"
     ]
-
 
 try:
     refs = get_references()
@@ -682,10 +610,7 @@ except Exception as exc:
     )
     st.stop()
 
-
-# ============================================================
-# 6. SIDEBAR - PATIENT INPUT
-# ============================================================
+# Patient inputs
 
 with st.sidebar:
 
@@ -847,9 +772,7 @@ with st.sidebar:
         use_container_width=True,
     )
 
-# ============================================================
-# 7. PATIENT DICTIONARY
-# ============================================================
+# Prepare patient data
 
 patient = {
     "age": age,
@@ -872,16 +795,11 @@ patient = {
     "rest_ecg": rest_ecg,
 }
 
-
-# ============================================================
-# 8. RUN MODEL
-# ============================================================
+# Run the prediction
 
 if run_button:
 
-    # --------------------------------------------------------
-    # Input validation
-    # --------------------------------------------------------
+    # Check the patient inputs before running the model.
 
     if edv <= esv:
         st.error("EDV must be greater than ESV.")
@@ -899,9 +817,7 @@ if run_button:
         st.error("Weight must be greater than zero.")
         st.stop()
 
-    # --------------------------------------------------------
-    # Run Digital Twin + final classifier
-    # --------------------------------------------------------
+    # Run the Digital Twin and classify its DSES features.
 
     with st.spinner(
         "Running Digital Twin and final 28-class classifier..."
@@ -918,9 +834,8 @@ if run_button:
                 refs,
             )
 
-            # Build the same final feature vector used during
-            # final-classifier development so the intermediate
-            # DSES/stress/physiology features can be displayed.
+            # Rebuild the training feature row so the dashboard can show its DSES
+            # and physiology values alongside the prediction.
             model_input = pd.DataFrame([
                 {
                     "Age_years": age,
@@ -956,7 +871,7 @@ if run_button:
             st.exception(exc)
             st.stop()
 
-    # Store results so they survive any later widget interaction.
+    # Keep results available when Streamlit reruns after a widget change.
     st.session_state["result"] = {
         "patient": dict(patient),
         "dt_result": dt_result,
@@ -964,10 +879,7 @@ if run_button:
         "final_features": final_features,
     }
 
-
-# ============================================================
-# 9. RENDER RESULTS (persisted in session_state)
-# ============================================================
+# Display saved results
 
 if "result" in st.session_state:
 
@@ -983,9 +895,7 @@ if "result" in st.session_state:
             "MODEL** to update them."
         )
 
-    # ========================================================
-    # TOP PREDICTION
-    # ========================================================
+    # Prediction summary
 
     top_row = final_predictions.iloc[0]
 
@@ -1019,9 +929,7 @@ if "result" in st.session_state:
 
     atp_scale = _detect_atp_scale(common)
 
-    # ========================================================
-    # TOP METRICS
-    # ========================================================
+    # Key measurements
 
     st.header("Prediction Overview")
     st.caption("Top-ranked output and key resting physiological estimates.")
@@ -1040,9 +948,7 @@ if "result" in st.session_state:
         "diagnostic probabilities and should not be used alone for clinical decisions."
     )
 
-    # ========================================================
-    # TABS (visual grouping only - content is unchanged)
-    # ========================================================
+    # Dashboard sections
 
     tab_pred, tab_dses, tab_stress, tab_react, tab_info = st.tabs(
         [
@@ -1054,22 +960,16 @@ if "result" in st.session_state:
         ]
     )
 
-    # ========================================================
-    # TAB 1 - PREDICTION
-    # ========================================================
+    # Disease predictions
 
     with tab_pred:
 
-        # ----------------------------------------------------
-        # ARCHITECTURE PIPELINE
-        # ----------------------------------------------------
+        # Model workflow
 
         st.header("28-Class DSES Architecture")
         st.caption("Workflow from resting patient inputs to the final disease-probability ranking.")
 
-        # Use a fixed, multi-row workflow rather than a Sankey diagram.
-        # A single-chain Sankey compresses each stage into narrow vertical
-        # bars and causes long labels to overlap at common screen widths.
+        # Use a multi-row workflow so labels stay readable on smaller screens.
         pipeline = go.Figure()
 
         pipeline_nodes = [
@@ -1089,7 +989,7 @@ if "result" in st.session_state:
         box_half_width = 0.102
         box_half_height = 0.085
 
-        # Draw arrows first so the node cards sit cleanly above the connectors.
+        # Add the connectors before drawing the stage cards.
         for source, target in zip(pipeline_nodes, pipeline_nodes[1:]):
             _, x1, y1, _ = source
             _, x2, y2, _ = target
@@ -1122,7 +1022,7 @@ if "result" in st.session_state:
                 arrowcolor=BLUE,
             )
 
-        # Draw readable, consistently sized cards for every architecture stage.
+        # Draw each stage as a labelled card.
         for label, x, y, accent in pipeline_nodes:
             pipeline.add_shape(
                 type="rect",
@@ -1171,9 +1071,7 @@ if "result" in st.session_state:
             config={"displaylogo": False, "responsive": True},
         )
 
-        # ----------------------------------------------------
-        # RANKING TABLE + TOP-10 CHART
-        # ----------------------------------------------------
+        # Disease ranking
 
         rank_col, chart_col = st.columns([1.05, 1.0], gap="large")
 
@@ -1239,9 +1137,7 @@ if "result" in st.session_state:
                 use_container_width=True,
             )
 
-    # ========================================================
-    # PATIENT DSES / EXPECTED DSES / RESIDUALS
-    # ========================================================
+    # DSES comparison
 
     with tab_dses:
 
@@ -1316,7 +1212,7 @@ if "result" in st.session_state:
             ),
         )
 
-        # Residual column gets a diverging colour map; probability a green ramp.
+        # Use a diverging scale for residuals and a green scale for probabilities.
         _res_vals = dses_table["DSES Residual"].dropna()
         _res_lim = max(
             float(_res_vals.abs().max()) if len(_res_vals) else 0.0,
@@ -1356,9 +1252,7 @@ if "result" in st.session_state:
             hide_index=True,
         )
 
-        # ====================================================
-        # PATIENT VS EXPECTED DSES
-        # ====================================================
+        # Patient and expected DSES
 
         fig_dses = go.Figure()
 
@@ -1402,9 +1296,7 @@ if "result" in st.session_state:
             use_container_width=True,
         )
 
-        # ====================================================
-        # DSES RESIDUAL CHART
-        # ====================================================
+        # DSES residuals
 
         residual_plot = (
             dses_table
@@ -1445,9 +1337,7 @@ if "result" in st.session_state:
             use_container_width=True,
         )
 
-    # ========================================================
-    # GLOBAL STRESS + PHYSIOLOGY
-    # ========================================================
+    # Stress and physiology
 
     with tab_stress:
 
@@ -1496,7 +1386,7 @@ if "result" in st.session_state:
             hide_index=True,
         )
 
-        # Bars above the 1.0 reference are red, others teal.
+        # Highlight stress values above the reference level.
         stress_colors = [
             RED if (not np.isnan(v) and v > 1.0) else TEAL
             for v in stress_df["Value"]
@@ -1532,9 +1422,7 @@ if "result" in st.session_state:
             use_container_width=True,
         )
 
-        # ====================================================
-        # DIGITAL TWIN PHYSIOLOGY
-        # ====================================================
+        # Digital Twin measurements
 
         st.header("Digital Twin Physiological State")
 
@@ -1628,9 +1516,7 @@ if "result" in st.session_state:
             hide_index=True,
         )
 
-    # ========================================================
-    # REACTION-LEVEL DETAIL FOR TOP DISEASE
-    # ========================================================
+    # Reaction details for the leading condition
 
     with tab_react:
 
@@ -1675,9 +1561,7 @@ if "result" in st.session_state:
                 "for the top predicted disease."
             )
 
-        # ====================================================
-        # FULL DIGITAL-TWIN CALCULATION DETAILS
-        # ====================================================
+        # Full Digital Twin calculations
 
         with st.expander(
             "Show Full Digital-Twin Calculations"
@@ -1716,9 +1600,7 @@ if "result" in st.session_state:
                     hide_index=True,
                 )
 
-    # ========================================================
-    # MODEL FEATURE COUNT
-    # ========================================================
+    # Classifier inputs
 
     with tab_info:
 
@@ -1764,9 +1646,7 @@ if "result" in st.session_state:
             "fields used by the final model after categorical encoding."
         )
 
-        # ====================================================
-        # MODEL INTERPRETATION NOTICE
-        # ====================================================
+        # Model limitations
 
         st.info(
             "The displayed probabilities come from the trained final "
