@@ -910,11 +910,8 @@ if "result" in st.session_state:
     common = dt_result["common"]
 
     def _detect_atp_scale(c):
-        """
-        Factor that converts the Digital Twin's ATP-rate values to mol/s
-        (the unit used in the paper, Eq. 9). The module's keys are named
-        "(mol/min)", so we check the value against W_chem * 0.60 / 30500
-        and only divide by 60 if the value really is per-minute.
+        """Return ATP production in mol/s, correcting values stored per minute.
+        The check compares the recorded rate with the rate implied by chemical power.
         """
         try:
             raw = float(c["ATP Production (mol/min)"])
