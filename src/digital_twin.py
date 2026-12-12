@@ -1,6 +1,5 @@
-# digital_twin.py
-# Cardiac DSES Digital Twin — deterministic patient-side engine.
-# Assumption for this build: patient is at rest and non-smoking.
+# Cardiac DSES calculations and disease-specific patient signatures.
+# Inputs represent a resting, non-smoking patient.
 import math
 import numpy as np
 from typing import Dict, Any
@@ -30,7 +29,6 @@ REFERENCE_WORKBOOK = PROJECT_ROOT / "data" / "reference" / "cardiac_disease_refe
 REFERENCE_CACHE = PROJECT_ROOT / "models" / "reference" / "digital_twin_reference_cache.pkl"
 REFERENCE_CACHE.parent.mkdir(parents=True, exist_ok=True)
 
-
 REACTIONS = [
     "Metabolism",
     "ATP Utilization",
@@ -40,10 +38,7 @@ REACTIONS = [
     "Nitric Oxide Metabolism",
 ]
 
-
-# ============================================================
-# DISEASE -> REACTION MAPPING
-# ============================================================
+# Disease-to-reaction mapping
 
 DISEASE_REACTION_MAP = {
     "Ischemic heart disease": ["Metabolism"],
@@ -82,8 +77,7 @@ DISEASE_REACTION_MAP = {
     "Pulmonary hypertension": ["Nitric Oxide Metabolism"],
 }
 
-
-# Exact literature-conditioned factors used by the existing DT.
+# Literature-conditioned factors used by the Digital Twin.
 DISEASE_REACTION_FACTORS = {
     "ATP-sensitive potassium channel disorders": {
         "ATP Utilization": 1.2744,
@@ -179,8 +173,7 @@ DISEASE_REACTION_FACTORS = {
     },
 }
 
-
-# Stored disease-level signature scalars from the current model.
+# Disease-level signature values from the reference set.
 DISEASE_SIGNATURE_SCALARS = {
     "ATP-sensitive potassium channel disorders": 44.165400,
     "Arrhythmias": 68.794107,
@@ -212,10 +205,7 @@ DISEASE_SIGNATURE_SCALARS = {
     "Sudden cardiac death": 99.984602,
 }
 
-
-# ============================================================
-# NUMERICAL HELPERS
-# ============================================================
+# Numerical helpers
 
 def finite_positive(x, floor=SOFT_FLOOR):
     x = float(x)
@@ -223,18 +213,13 @@ def finite_positive(x, floor=SOFT_FLOOR):
         return float(floor)
     return max(x, float(floor))
 
-
 def safe_ratio(a, b, floor=SOFT_FLOOR):
     return float(a) / finite_positive(b, floor)
-
 
 def safe_log_q(q):
     return math.log(finite_positive(q, 1e-12))
 
-
-# ============================================================
-# COMMON DIGITAL-TWIN LAYER
-# ============================================================
+# Shared cardiac calculations
 
 def compute_common_layer(
     hr,
@@ -313,10 +298,7 @@ def compute_common_layer(
         "ATP Balance (mol/min)": atp_balance,
     }
 
-
-# ============================================================
-# REACTION THERMODYNAMICS
-# ============================================================
+# Reaction thermodynamics
 
 def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
     hr = common["HR"]
@@ -418,10 +400,7 @@ def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
         "Entropy Flow (J/K/min)": reaction_entropy_flow,
     }
 
-
-# ============================================================
-# BUILD FIXED TRAINING REFERENCES
-# ============================================================
+# Build reference values from the workbook
 
 def build_training_references(workbook_path):
     """
@@ -455,7 +434,7 @@ def build_training_references(workbook_path):
         "Associated Disease Condition",
     ]
 
-    # First pass: reaction-specific derived values.
+    # Calculate reaction-specific values from each workbook sheet.
     for reaction in REACTIONS:
         if reaction not in xls.sheet_names:
             continue
@@ -547,7 +526,7 @@ def build_training_references(workbook_path):
             energy = mechanical_energy * atp_fraction
 
         elif reaction == "Calcium Handling":
-            # The original DT used the sheet mean HR in this factor.
+            # Calcium Handling uses the mean heart rate from its workbook sheet.
             mean_hr = float(hr.mean())
             calcium_factor = (
                 ph
@@ -622,7 +601,7 @@ def build_training_references(workbook_path):
 
     reaction_refs = {}
 
-    # Reaction reference medians.
+    # Calculate the reference medians for each reaction.
     for reaction in REACTIONS:
         if not reaction_rows[reaction]:
             raise ValueError(
@@ -634,9 +613,8 @@ def build_training_references(workbook_path):
             ignore_index=True,
         )
 
-        # Preserve the original DT convention for the Calcium
-        # Handling factor: normalize HR by the mean HR of that
-        # reaction sheet.
+        # Keep the original Calcium Handling convention: normalize heart rate
+        # by the mean heart rate recorded in that reaction sheet.
         try:
             source_df = pd.read_excel(
                 workbook_path,
@@ -674,7 +652,7 @@ def build_training_references(workbook_path):
             ),
         }
 
-        # Compute the exact reaction-level DSES component.
+        # Calculate the reaction-level DSES components.
         d["metabolic_stress"] = (
             d["mvo2"]
             / finite_positive(
@@ -729,8 +707,8 @@ def build_training_references(workbook_path):
             * d["factor"]
         )
 
-        # Store reaction-level disease anchors for only the
-        # disease/reaction combinations that actually belong together.
+        # Save reference anchors only for disease–reaction pairs
+        # included in the mapping.
         for disease in DISEASE_REACTION_MAP:
             if reaction not in DISEASE_REACTION_MAP[disease]:
                 continue
@@ -749,8 +727,7 @@ def build_training_references(workbook_path):
                     vals.median()
                 )
 
-    # Disease-specific raw-DSES anchors.
-    # Only the reactions mapped to each disease are included.
+    # Calculate disease-level raw-DSES anchors from mapped reactions.
     disease_raw_medians = {}
 
     for disease, reaction_map in DISEASE_REACTION_MAP.items():
@@ -776,7 +753,6 @@ def build_training_references(workbook_path):
 
     return result
 
-
 def load_reference_bundle():
     # Prefer a cached fixed reference bundle.
     if os.path.exists(REFERENCE_CACHE):
@@ -796,10 +772,7 @@ def load_reference_bundle():
 
     return bundle
 
-
-# ============================================================
-# NAME NORMALIZATION
-# ============================================================
+# Normalize disease names
 
 def normalize_disease_name(name):
     s = str(name).strip().lower()
@@ -810,10 +783,7 @@ def normalize_disease_name(name):
     s = s.replace("catecholaminergic polymorphic ventricular tachycardia", "cpvt")
     return re.sub(r"\s+", " ", s)
 
-
-# ============================================================
-# PATIENT DSES ENGINE
-# ============================================================
+# Calculate patient DSES values
 
 def compute_patient_dses(
     hr,
@@ -827,7 +797,7 @@ def compute_patient_dses(
     chol,
     reference_bundle,
 ):
-    # Common layer.
+    # Calculate shared cardiac measurements once.
     common = compute_common_layer(
         hr=hr,
         sbp=sbp,
@@ -859,9 +829,8 @@ def compute_patient_dses(
 
     reaction_output = {}
 
-    # Use the disease-independent "factor = 1" reaction state.
-    # Disease conditioning is applied only when building a disease
-    # signature below.
+    # First calculate each reaction without disease-specific conditioning.
+    # Apply each disease's literature factor when its signature is built.
     base_reactions = {}
 
     for reaction in REACTIONS:
@@ -873,7 +842,7 @@ def compute_patient_dses(
             chol,
             factor=1.0,
         )
-        # One call creates all reactions; keep only this reaction.
+        # Keep the current reaction's values from the shared calculation.
         base_reactions[reaction] = {
             "dG": state["dG"][reaction],
             "Q": state["Q"][reaction],
@@ -885,8 +854,7 @@ def compute_patient_dses(
         reaction,
         disease_factor,
     ):
-        # Recompute only the reaction with its disease factor so
-        # literature conditioning is applied consistently.
+        # Recalculate this reaction with its disease-specific factor.
         state = compute_reaction_state(
             common,
             ph,
@@ -955,7 +923,7 @@ def compute_patient_dses(
             "Literature Scenario Factor": disease_factor,
         }
 
-    # Disease-specific patient signatures.
+    # Build the patient signature for each mapped disease.
     disease_rows = []
 
     for disease, reactions in DISEASE_REACTION_MAP.items():
@@ -1000,8 +968,8 @@ def compute_patient_dses(
             and training_anchor > SOFT_FLOOR
             and np.isfinite(signature)
         ):
-            # NEW CALIBRATION:
-            # patient / training-anchor * disease signature.
+            # Scale the patient's raw DSES by its training anchor, then apply
+            # the disease-specific signature.
             calibrated = (
                 signature
                 * (
@@ -1042,8 +1010,8 @@ def compute_patient_dses(
         .reset_index(drop=True)
     )
 
-    # Full-system entropy diagnostic, matching the existing DT's
-    # energy/Gibbs balance calculation.
+    # Calculate the full-system entropy diagnostic using the
+    # Digital Twin's energy and Gibbs balance.
     reaction0 = compute_reaction_state(
         common,
         ph,
@@ -1117,7 +1085,7 @@ def compute_patient_dses(
         - gibbs_sum
     ) / TEMPERATURE_K
 
-    # Reaction summary for display.
+    # Prepare the reaction summary shown in the app.
     top_disease = disease_table.iloc[0].to_dict()
 
     result = {
@@ -1131,8 +1099,6 @@ def compute_patient_dses(
     }
 
     return result
-
-
 
 DEFAULT_REFERENCE_WORKBOOK = PROJECT_ROOT / "data" / "reference" / "cardiac_disease_reference.xlsx"
 DEFAULT_CACHE = PROJECT_ROOT / "models" / "reference" / "digital_twin_reference_cache.pkl"
@@ -1157,7 +1123,7 @@ def build_or_load_references(workbook_path=None, cache_path=None):
         "factors",
     }
 
-    # Load only a cache produced by the current reference-builder.
+    # Reuse a cache only when it contains the current reference format.
     if Path(cache_path).exists():
         try:
             with open(cache_path, "rb") as f:
@@ -1166,7 +1132,7 @@ def build_or_load_references(workbook_path=None, cache_path=None):
             if isinstance(bundle, dict) and required_keys.issubset(bundle.keys()):
                 return bundle
 
-            # Legacy/incompatible cache: remove it and rebuild.
+            # Rebuild the cache when it is outdated or cannot be read.
             try:
                 Path(cache_path).unlink()
             except OSError:
