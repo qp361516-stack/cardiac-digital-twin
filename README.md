@@ -57,6 +57,20 @@ The original repository, [turbo-broccoli](https://github.com/qp361516-stack/turb
 
 Large binary datasets and model files are intentionally not duplicated in this repository; the running app retrieves the runtime-required files from the original public source. This keeps the clean repository manageable while preserving provenance.
 
+## DSES calculation and model compatibility
+
+The pathway-level DSES calculation is:
+
+\[
+\mathrm{DSES}_k = S_{\mathrm{entropy},k} \times S_{\mathrm{all},k}
+\]
+
+where \(S_{\mathrm{all},k}\) is the arithmetic mean of the metabolic, mechanical, thermodynamic, ATP, and entropy stress measures. The author-assigned Literature Scenario Factor has been removed from the reaction quotients, Gibbs-energy calculations, and DSES components. The reference builder no longer requires or reads the old workbook column.
+
+Reaction reference medians, disease-level raw-DSES anchors, and the 1–100 disease signature values are recalculated using the revised formula. Old reference caches are rejected automatically.
+
+**The existing Expected-DSES Random Forest and 28-class classifier were trained using the previous DSES calculation. They must be retrained before predictions can be used.** Runtime checks block incompatible models rather than silently combining them with new DSES features. The Expected-DSES training workflow must create \`models/expected_dses/disease_dses_model_meta.json\` with \`{"dses_formula_version": 2}\` only after the revised Expected-DSES model and its preprocessing artifacts have been trained and saved. The final classifier training routine records the same formula version in its metadata. Re-run the benchmark with held-out examples before reporting updated performance.
+
 ## Limitations
 
 - Synthetic/in-silico scenario-recovery performance is not clinical diagnostic accuracy.
