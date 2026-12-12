@@ -30,9 +30,9 @@ jobs:
           import joblib
           import sklearn
 
-          if sklearn.__version__ != "1.7.2":
+          if sklearn.__version__ != "1.8.0":
               raise RuntimeError(
-                  f"Expected scikit-learn 1.7.2, found {sklearn.__version__}"
+                  f"Expected scikit-learn 1.8.0, found {sklearn.__version__}"
               )
 
           output = Path(".model-check")
