@@ -30,9 +30,28 @@ _spec.loader.exec_module(dt)
 RF_PATH = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_rf.joblib"
 RF_COLS = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_columns.joblib"
 RF_MED = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_medians.joblib"
+EXPECTED_META_PATH = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_meta.json"
 CLF_PATH = PROJECT_ROOT / "models" / "classifiers" / "cardiac_dses_28class_classifier.joblib"
 FEATURE_COLS_PATH = PROJECT_ROOT / "models" / "classifiers" / "final_28class_feature_columns.joblib"
 META_PATH = PROJECT_ROOT / "models" / "classifiers" / "final_28class_dses_meta.json"
+
+def _require_current_model_metadata(path: Path, label: str) -> dict:
+    if not path.exists():
+        raise RuntimeError(
+            f"{label} must be retrained with DSES formula version "
+            f"{dt.DSES_FORMULA_VERSION} before predictions can run."
+        )
+    try:
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise RuntimeError(f"Could not read {label} metadata: {exc}") from exc
+    if metadata.get("dses_formula_version") != dt.DSES_FORMULA_VERSION:
+        raise RuntimeError(
+            f"{label} is incompatible with DSES formula version "
+            f"{dt.DSES_FORMULA_VERSION}. Retrain it before predictions can run."
+        )
+    return metadata
+
 
 DISEASES = list(dt.DISEASE_REACTION_MAP.keys())
 
@@ -76,6 +95,10 @@ def _patient_dict(r: pd.Series) -> dict:
 
 def _expected_dses(df: pd.DataFrame) -> np.ndarray:
     """Predict expected DSES for every patient x 28 disease pair."""
+    _require_current_model_metadata(
+        EXPECTED_META_PATH,
+        "Expected-DSES Random Forest",
+    )
     for path in (RF_PATH, RF_COLS, RF_MED):
         if not path.exists():
             raise FileNotFoundError(f"Required expected-DSES artifact not found: {path}")
@@ -243,6 +266,7 @@ def train_and_save(dev_csv: str, refs) -> dict:
     joblib.dump(list(X.columns), FEATURE_COLS_PATH)
 
     meta = {
+        "dses_formula_version": dt.DSES_FORMULA_VERSION,
         "classes": list(clf.classes_),
         "development_rows": int(len(dev)),
         "feature_count": int(X.shape[1]),
@@ -255,6 +279,10 @@ def train_and_save(dev_csv: str, refs) -> dict:
 
 def predict_patient(patient: dict, refs=None) -> pd.DataFrame:
     """Runtime inference for the Streamlit app or a standalone script."""
+    _require_current_model_metadata(
+        META_PATH,
+        "28-class classifier",
+    )
     if not CLF_PATH.exists() or not FEATURE_COLS_PATH.exists():
         raise FileNotFoundError(
             "Final classifier artifacts are missing. Train the final model first."
