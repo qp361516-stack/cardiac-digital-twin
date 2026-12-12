@@ -1,9 +1,4 @@
-"""Cardiac DSES 28-class ML layer.
-
-This module is deliberately Streamlit-free so it can be imported from
-Google Colab, scripts, tests, or the Streamlit app without requiring the
-Streamlit package.
-"""
+"""Build DSES features and run the 28-class classifier without Streamlit."""
 from pathlib import Path
 import json
 import importlib.util
@@ -17,8 +12,7 @@ from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = ROOT.parent
 
-# Robustly locate the Digital Twin module regardless of whether the bundle
-# calls it digital_twin.py or digital_twin_final.py.
+# Find the Digital Twin module beside this file.
 _DT_CANDIDATES = [ROOT / "digital_twin.py", ROOT / "digital_twin_final.py"]
 _DT_PATH = next((p for p in _DT_CANDIDATES if p.exists()), None)
 if _DT_PATH is None:
@@ -32,7 +26,7 @@ dt = importlib.util.module_from_spec(_spec)
 assert _spec.loader is not None
 _spec.loader.exec_module(dt)
 
-# Model artifacts.
+# Saved models and preprocessing files.
 RF_PATH = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_rf.joblib"
 RF_COLS = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_columns.joblib"
 RF_MED = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_medians.joblib"
@@ -42,7 +36,7 @@ META_PATH = PROJECT_ROOT / "models" / "classifiers" / "final_28class_dses_meta.j
 
 DISEASES = list(dt.DISEASE_REACTION_MAP.keys())
 
-# Keep the raw clinical layer intentionally compact.
+# These clinical measurements form the additional clinical input layer.
 RAW_FIELDS = [
     "Age_years",
     "Biological_Sex",
@@ -57,7 +51,6 @@ RAW_FIELDS = [
     "Fasting_Blood_Sugar",
     "Serum_Cholesterol",
 ]
-
 
 def _patient_dict(r: pd.Series) -> dict:
     return {
@@ -80,7 +73,6 @@ def _patient_dict(r: pd.Series) -> dict:
         "chest_pain": str(r.get("Chest_Pain_Type", "asymptomatic")),
         "rest_ecg": str(r.get("Resting_ECG", "Normal")),
     }
-
 
 def _expected_dses(df: pd.DataFrame) -> np.ndarray:
     """Predict expected DSES for every patient x 28 disease pair."""
@@ -133,7 +125,6 @@ def _expected_dses(df: pd.DataFrame) -> np.ndarray:
     pred = rf.predict(X)
     return pred.reshape(len(df), len(DISEASES))
 
-
 def build_features(df: pd.DataFrame, refs=None) -> pd.DataFrame:
     """Build the final DSES-centered feature matrix."""
     required = [
@@ -168,7 +159,7 @@ def build_features(df: pd.DataFrame, refs=None) -> pd.DataFrame:
         table = dt_result["disease_table"].set_index("Disease")
         row = {}
 
-        # Patient DSES, expected DSES, residual: 28 values each.
+        # Each disease contributes patient DSES, expected DSES and their signed residual.
         for j, disease in enumerate(DISEASES):
             patient_dses = float(table.loc[disease, "Patient DSES (1-100)"])
             expected_dses = float(expected[i, j])
@@ -176,7 +167,7 @@ def build_features(df: pd.DataFrame, refs=None) -> pd.DataFrame:
             row[f"E_{disease}"] = expected_dses
             row[f"R_{disease}"] = patient_dses - expected_dses
 
-        # Global reaction-stress summaries across mapped disease/reaction pairs.
+        # Average the mapped reaction stresses across the disease set.
         details = []
         for disease in DISEASES:
             for reaction in dt.DISEASE_REACTION_MAP[disease]:
@@ -200,7 +191,7 @@ def build_features(df: pd.DataFrame, refs=None) -> pd.DataFrame:
     X_dses = pd.DataFrame(rows)
     X_dses = X_dses.replace([np.inf, -np.inf], np.nan).fillna(0.0)
 
-    # Small raw clinical layer; these are the same patient inputs, not target columns.
+    # Add the patient's clinical measurements as a separate feature group.
     X_raw = df[RAW_FIELDS].copy()
     X_raw = pd.get_dummies(
         X_raw,
@@ -217,7 +208,6 @@ def build_features(df: pd.DataFrame, refs=None) -> pd.DataFrame:
         axis=1,
     )
 
-
 def make_classifier() -> ExtraTreesClassifier:
     return ExtraTreesClassifier(
         n_estimators=500,
@@ -226,7 +216,6 @@ def make_classifier() -> ExtraTreesClassifier:
         random_state=42,
         n_jobs=-1,
     )
-
 
 def train_and_save(dev_csv: str, refs) -> dict:
     dev = pd.read_csv(dev_csv)
@@ -263,7 +252,6 @@ def train_and_save(dev_csv: str, refs) -> dict:
     }
     META_PATH.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta
-
 
 def predict_patient(patient: dict, refs=None) -> pd.DataFrame:
     """Runtime inference for the Streamlit app or a standalone script."""
@@ -316,6 +304,5 @@ def predict_patient(patient: dict, refs=None) -> pd.DataFrame:
         "Probability": probabilities[order],
     })
 
-
-# Compatibility alias for app code that may use a different function name.
+# Keep the earlier function name available for existing app code.
 predict_disease = predict_patient
