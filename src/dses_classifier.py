@@ -1,6 +1,7 @@
 """Build DSES features and run the 28-class classifier without Streamlit."""
 from pathlib import Path
 import json
+import warnings
 import importlib.util
 import joblib
 import numpy as np
@@ -30,9 +31,45 @@ _spec.loader.exec_module(dt)
 RF_PATH = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_rf.joblib"
 RF_COLS = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_columns.joblib"
 RF_MED = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_medians.joblib"
+EXPECTED_META_PATH = PROJECT_ROOT / "models" / "expected_dses" / "disease_dses_model_meta.json"
 CLF_PATH = PROJECT_ROOT / "models" / "classifiers" / "cardiac_dses_28class_classifier.joblib"
 FEATURE_COLS_PATH = PROJECT_ROOT / "models" / "classifiers" / "final_28class_feature_columns.joblib"
 META_PATH = PROJECT_ROOT / "models" / "classifiers" / "final_28class_dses_meta.json"
+
+def _warn_if_model_metadata_incompatible(path: Path, label: str) -> dict:
+    """Allow legacy artifacts temporarily, but make the compatibility issue explicit."""
+    if not path.exists():
+        warnings.warn(
+            f"{label} has no formula-version metadata. Continuing in temporary "
+            "legacy compatibility mode; outputs are not recalibrated for the "
+            "current DSES formula.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return {}
+
+    try:
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        warnings.warn(
+            f"Could not read {label} metadata ({exc}). Continuing with the "
+            "legacy artifact; outputs are not validated for the current DSES formula.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return {}
+
+    if metadata.get("dses_formula_version") != dt.DSES_FORMULA_VERSION:
+        warnings.warn(
+            f"{label} was not trained with DSES formula version "
+            f"{dt.DSES_FORMULA_VERSION}. Continuing in temporary legacy "
+            "compatibility mode; predictions and probabilities are not "
+            "validated under the revised DSES calculation.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    return metadata
+
 
 DISEASES = list(dt.DISEASE_REACTION_MAP.keys())
 
@@ -76,6 +113,10 @@ def _patient_dict(r: pd.Series) -> dict:
 
 def _expected_dses(df: pd.DataFrame) -> np.ndarray:
     """Predict expected DSES for every patient x 28 disease pair."""
+    _warn_if_model_metadata_incompatible(
+        EXPECTED_META_PATH,
+        "Expected-DSES Random Forest",
+    )
     for path in (RF_PATH, RF_COLS, RF_MED):
         if not path.exists():
             raise FileNotFoundError(f"Required expected-DSES artifact not found: {path}")
@@ -243,6 +284,7 @@ def train_and_save(dev_csv: str, refs) -> dict:
     joblib.dump(list(X.columns), FEATURE_COLS_PATH)
 
     meta = {
+        "dses_formula_version": dt.DSES_FORMULA_VERSION,
         "classes": list(clf.classes_),
         "development_rows": int(len(dev)),
         "feature_count": int(X.shape[1]),
@@ -255,6 +297,10 @@ def train_and_save(dev_csv: str, refs) -> dict:
 
 def predict_patient(patient: dict, refs=None) -> pd.DataFrame:
     """Runtime inference for the Streamlit app or a standalone script."""
+    _warn_if_model_metadata_incompatible(
+        META_PATH,
+        "28-class classifier",
+    )
     if not CLF_PATH.exists() or not FEATURE_COLS_PATH.exists():
         raise FileNotFoundError(
             "Final classifier artifacts are missing. Train the final model first."

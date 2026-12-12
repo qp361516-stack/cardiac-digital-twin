@@ -570,6 +570,15 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+st.warning(
+    "Temporary compatibility mode: the existing Expected-DSES Random Forest "
+    "and 28-class classifier have not been retrained for the factor-free DSES "
+    "formula. The app can still run, but disease rankings and probabilities "
+    "are experimental and are not recalibrated or validated under this change. "
+    "The previously reported 97.20% in-silico benchmark does not apply to this "
+    "revised pipeline."
+)
+
 with st.expander("Runtime file check", expanded=False):
     st.write("Digital Twin:", str(resolved_modules["digital_twin.py"]))
     st.write("DSES classifier module:", str(resolved_modules["dses_classifier.py"]))

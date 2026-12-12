@@ -77,133 +77,8 @@ DISEASE_REACTION_MAP = {
     "Pulmonary hypertension": ["Nitric Oxide Metabolism"],
 }
 
-# Literature-conditioned factors used by the Digital Twin.
-DISEASE_REACTION_FACTORS = {
-    "ATP-sensitive potassium channel disorders": {
-        "ATP Utilization": 1.2744,
-    },
-    "Arrhythmias": {
-        "Calcium Handling": 1.3750,
-    },
-    "Atherosclerosis": {
-        "Nitric Oxide Metabolism": 1.4560,
-        "Redox Metabolism": 1.4950,
-    },
-    "Atrial fibrillation": {
-        "Ion Transport": 1.4560,
-    },
-    "Brugada syndrome": {
-        "Ion Transport": 1.4000,
-    },
-    "Cardiac arrhythmias": {
-        "Ion Transport": 1.4336,
-    },
-    "CPVT": {
-        "Calcium Handling": 1.5180,
-    },
-    "Coronary artery disease": {
-        "Nitric Oxide Metabolism": 1.4560,
-    },
-    "Diabetic cardiomyopathy": {
-        "Metabolism": 1.2800,
-        "Redox Metabolism": 1.4720,
-    },
-    "Dilated cardiomyopathy": {
-        "Calcium Handling": 1.4300,
-    },
-    "Endothelial dysfunction": {
-        "Nitric Oxide Metabolism": 1.5456,
-    },
-    "Heart block": {
-        "Ion Transport": 1.4336,
-    },
-    "Heart failure": {
-        "ATP Utilization": 1.4040,
-        "Calcium Handling": 1.4300,
-        "Metabolism": 1.3000,
-        "Nitric Oxide Metabolism": 1.4560,
-        "Redox Metabolism": 1.4950,
-    },
-    "Hypertension": {
-        "Nitric Oxide Metabolism": 1.4784,
-    },
-    "Hypertrophic cardiomyopathy": {
-        "ATP Utilization": 1.3500,
-        "Calcium Handling": 1.3750,
-    },
-    "Ischemia": {
-        "ATP Utilization": 1.2744,
-    },
-    "Ischemia-reperfusion injury": {
-        "Redox Metabolism": 1.6675,
-    },
-    "Ischemic heart disease": {
-        "Metabolism": 1.1200,
-    },
-    "Long QT syndrome": {
-        "Ion Transport": 1.3664,
-    },
-    "Metabolic cardiomyopathy": {
-        "Metabolism": 1.2200,
-    },
-    "Mitochondrial cardiomyopathies": {
-        "Metabolism": 1.3000,
-    },
-    "Mitochondrial diseases": {
-        "ATP Utilization": 1.3824,
-    },
-    "Myocardial infarction": {
-        "ATP Utilization": 1.4256,
-        "Redox Metabolism": 1.5180,
-    },
-    "Obesity-related cardiomyopathy": {
-        "Metabolism": 1.2200,
-    },
-    "Oxidative-stress cardiomyopathy": {
-        "Redox Metabolism": 1.6675,
-    },
-    "Pulmonary hypertension": {
-        "Nitric Oxide Metabolism": 1.6576,
-    },
-    "Short QT syndrome": {
-        "Ion Transport": 1.3664,
-    },
-    "Sudden cardiac death": {
-        "Ion Transport": 1.5680,
-    },
-}
-
-# Disease-level signature values from the reference set.
-DISEASE_SIGNATURE_SCALARS = {
-    "ATP-sensitive potassium channel disorders": 44.165400,
-    "Arrhythmias": 68.794107,
-    "Atherosclerosis": 58.513057,
-    "Atrial fibrillation": 86.464036,
-    "Brugada syndrome": 79.692878,
-    "Cardiac arrhythmias": 83.755835,
-    "CPVT": 85.252288,
-    "Coronary artery disease": 48.168431,
-    "Diabetic cardiomyopathy": 39.867094,
-    "Dilated cardiomyopathy": 75.125979,
-    "Endothelial dysfunction": 56.692023,
-    "Heart block": 83.755835,
-    "Heart failure": 53.040198,
-    "Hypertension": 50.299553,
-    "Hypertrophic cardiomyopathy": 60.670576,
-    "Ischemia": 44.165400,
-    "Ischemia-reperfusion injury": 87.274409,
-    "Ischemic heart disease": 1.000632,
-    "Long QT syndrome": 75.629118,
-    "Metabolic cardiomyopathy": 9.213487,
-    "Mitochondrial cardiomyopathies": 15.784194,
-    "Mitochondrial diseases": 55.464860,
-    "Myocardial infarction": 65.637029,
-    "Obesity-related cardiomyopathy": 9.213487,
-    "Oxidative-stress cardiomyopathy": 87.274409,
-    "Pulmonary hypertension": 67.343278,
-    "Short QT syndrome": 75.629118,
-    "Sudden cardiac death": 99.984602,
-}
+DSES_FORMULA_VERSION = 2
+REFERENCE_SCHEMA_VERSION = 2
 
 # Numerical helpers
 
@@ -300,20 +175,14 @@ def compute_common_layer(
 
 # Reaction thermodynamics
 
-def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
-    hr = common["HR"]
-    # Keep HR in the shared results; this calculation does not change it.
-    _ = hr
-
+def compute_reaction_state(common, ph, spo2, fbs, chol):
     atp_fraction = common["ATP Utilization Fraction"]
     atp_utilization = common["ATP Utilization (mol/min)"]
     atp_production = common["ATP Production (mol/min)"]
     atp_balance = common["ATP Balance (mol/min)"]
-
     chemical_power = common["Chemical Power (W)"]
     mechanical_energy = common["Mechanical Energy Demand (J/min)"]
 
-    # Use the pathway allocations from the original Digital Twin.
     reaction_energy = {
         "Metabolism": chemical_power * 60.0,
         "ATP Utilization": mechanical_energy,
@@ -323,47 +192,26 @@ def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
         "Nitric Oxide Metabolism": chemical_power * 60.0 * atp_fraction,
     }
 
-    q = {}
-
-    q["Metabolism"] = (
-        ((fbs + 1.0) * chol)
-        / (
-            spo2
-            * finite_positive(atp_balance)
-        )
-    ) * factor
-    q["ATP Utilization"] = (
-        safe_ratio(atp_utilization, atp_production)
-        * factor
-    )
-    q["Ion Transport"] = (
-        atp_fraction
-        * (10.0 ** (7.4 - ph))
-        * factor
-    )
     calcium_hr_reference = common.get(
         "Calcium HR Reference",
         common["HR"],
     )
-    q["Calcium Handling"] = (
-        atp_fraction
-        * (
-            ph
+    q = {
+        "Metabolism": (
+            ((fbs + 1.0) * chol)
+            / (spo2 * finite_positive(atp_balance))
+        ),
+        "ATP Utilization": safe_ratio(atp_utilization, atp_production),
+        "Ion Transport": atp_fraction * (10.0 ** (7.4 - ph)),
+        "Calcium Handling": (
+            atp_fraction
+            * ph
             * common["HR"]
             / finite_positive(calcium_hr_reference)
-        )
-        * factor
-    )
-    q["Redox Metabolism"] = (
-        atp_fraction
-        * (spo2 / 100.0)
-        * factor
-    )
-    q["Nitric Oxide Metabolism"] = (
-        atp_fraction
-        * (ph * spo2 / 100.0)
-        * factor
-    )
+        ),
+        "Redox Metabolism": atp_fraction * (spo2 / 100.0),
+        "Nitric Oxide Metabolism": atp_fraction * (ph * spo2 / 100.0),
+    }
 
     dg0 = {
         "Metabolism": -2870000.0,
@@ -373,15 +221,10 @@ def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
         "Redox Metabolism": -220000.0,
         "Nitric Oxide Metabolism": -100000.0,
     }
-
     dg = {
-        reaction: dg0[reaction]
-        + R_GAS
-        * TEMPERATURE_K
-        * safe_log_q(q[reaction])
+        reaction: dg0[reaction] + R_GAS * TEMPERATURE_K * safe_log_q(q[reaction])
         for reaction in REACTIONS
     }
-
     reaction_entropy_flow = {
         reaction: max(
             abs(dg[reaction])
@@ -399,6 +242,26 @@ def compute_reaction_state(common, ph, spo2, fbs, chol, factor):
         "Energy Demand (J/min)": reaction_energy,
         "Entropy Flow (J/K/min)": reaction_entropy_flow,
     }
+
+def scale_disease_signatures(raw_medians):
+    valid = {
+        disease: float(value)
+        for disease, value in raw_medians.items()
+        if np.isfinite(value)
+    }
+    if not valid:
+        return {}
+
+    low = min(valid.values())
+    span = max(valid.values()) - low
+    if span <= SOFT_FLOOR:
+        return {disease: 50.5 for disease in valid}
+
+    return {
+        disease: float(np.clip(1.0 + (value - low) * 99.0 / span, 1.0, 100.0))
+        for disease, value in valid.items()
+    }
+
 
 # Build reference values from the workbook
 
@@ -428,7 +291,6 @@ def build_training_references(workbook_path):
         "SpO2",
         "Fasting blood sugar (fbs)",
         "Serum cholesterol (chol)",
-        "Literature Scenario Factor",
         "Associated Disease Condition",
     ]
 
@@ -457,7 +319,6 @@ def build_training_references(workbook_path):
         spo2 = df["SpO2"]
         fbs = df["Fasting blood sugar (fbs)"]
         chol = df["Serum cholesterol (chol)"]
-        factor = df["Literature Scenario Factor"].fillna(1.0)
 
         sv = edv - esv
         map_pressure = dbp + (sbp - dbp) / 3.0
@@ -496,7 +357,7 @@ def build_training_references(workbook_path):
                     spo2
                     * np.maximum(atp_balance, SOFT_FLOOR)
                 )
-            ) * factor
+            )
             dg = -2870000.0 + R_GAS * TEMPERATURE_K * np.log(
                 np.maximum(q, 1e-12)
             )
@@ -506,7 +367,7 @@ def build_training_references(workbook_path):
             q = (
                 atp_utilization
                 / np.maximum(atp_production, SOFT_FLOOR)
-            ) * factor
+            )
             dg = -30500.0 + R_GAS * TEMPERATURE_K * np.log(
                 np.maximum(q, 1e-12)
             )
@@ -516,7 +377,6 @@ def build_training_references(workbook_path):
             q = (
                 atp_fraction
                 * (10.0 ** (7.4 - ph))
-                * factor
             )
             dg = -50000.0 + R_GAS * TEMPERATURE_K * np.log(
                 np.maximum(q, 1e-12)
@@ -526,15 +386,14 @@ def build_training_references(workbook_path):
         elif reaction == "Calcium Handling":
             # Calcium Handling uses the mean heart rate from its workbook sheet.
             mean_hr = float(hr.mean())
-            calcium_factor = (
+            calcium_hr_ratio = (
                 ph
                 * hr
                 / max(mean_hr, SOFT_FLOOR)
             )
             q = (
                 atp_fraction
-                * calcium_factor
-                * factor
+                * calcium_hr_ratio
             )
             dg = -50000.0 + R_GAS * TEMPERATURE_K * np.log(
                 np.maximum(q, 1e-12)
@@ -545,7 +404,6 @@ def build_training_references(workbook_path):
             q = (
                 atp_fraction
                 * (spo2 / 100.0)
-                * factor
             )
             dg = -220000.0 + R_GAS * TEMPERATURE_K * np.log(
                 np.maximum(q, 1e-12)
@@ -560,7 +418,6 @@ def build_training_references(workbook_path):
             q = (
                 atp_fraction
                 * (ph * spo2 / 100.0)
-                * factor
             )
             dg = -100000.0 + R_GAS * TEMPERATURE_K * np.log(
                 np.maximum(q, 1e-12)
@@ -592,7 +449,6 @@ def build_training_references(workbook_path):
                         .astype(str)
                         .str.strip()
                     ),
-                    "factor": factor,
                 }
             )
         )
@@ -702,7 +558,6 @@ def build_training_references(workbook_path):
         d["component"] = (
             d["entropy_ratio"]
             * d["all_stress_mean"]
-            * d["factor"]
         )
 
         # Save reference anchors only for disease–reaction pairs
@@ -741,33 +596,38 @@ def build_training_references(workbook_path):
             )
 
     result = {
+        "schema_version": REFERENCE_SCHEMA_VERSION,
         "temperature_K": TEMPERATURE_K,
         "reaction_references": reaction_refs,
         "disease_raw_medians": disease_raw_medians,
-        "disease_signature_scalars": DISEASE_SIGNATURE_SCALARS,
+        "disease_signature_scalars": scale_disease_signatures(
+            disease_raw_medians
+        ),
         "mapping": DISEASE_REACTION_MAP,
-        "factors": DISEASE_REACTION_FACTORS,
     }
 
     return result
 
 def load_reference_bundle():
-    # Use the saved reference bundle when it is available.
     if os.path.exists(REFERENCE_CACHE):
         try:
             with open(REFERENCE_CACHE, "rb") as fh:
                 bundle = pickle.load(fh)
-            return bundle
+            if (
+                isinstance(bundle, dict)
+                and bundle.get("schema_version") == REFERENCE_SCHEMA_VERSION
+            ):
+                return bundle
         except Exception:
             pass
+        try:
+            Path(REFERENCE_CACHE).unlink()
+        except OSError:
+            pass
 
-    bundle = build_training_references(
-        REFERENCE_WORKBOOK
-    )
-
+    bundle = build_training_references(REFERENCE_WORKBOOK)
     with open(REFERENCE_CACHE, "wb") as fh:
         pickle.dump(bundle, fh)
-
     return bundle
 
 # Normalize disease names
@@ -821,51 +681,18 @@ def compute_patient_dses(
         "disease_signature_scalars"
     ]
 
-    factors = reference_bundle[
-        "factors"
-    ]
-
+    reaction_state = compute_reaction_state(
+        common,
+        ph,
+        spo2,
+        fbs,
+        chol,
+    )
     reaction_output = {}
 
-    # First calculate each reaction without disease-specific conditioning.
-    # Apply each disease's literature factor when its signature is built.
-    base_reactions = {}
-
-    for reaction in REACTIONS:
-        state = compute_reaction_state(
-            common,
-            ph,
-            spo2,
-            fbs,
-            chol,
-            factor=1.0,
-        )
-        # Keep the current reaction's values from the shared calculation.
-        base_reactions[reaction] = {
-            "dG": state["dG"][reaction],
-            "Q": state["Q"][reaction],
-            "energy": state["Energy Demand (J/min)"][reaction],
-            "entropy": state["Entropy Flow (J/K/min)"][reaction],
-        }
-
-    def reaction_component(
-        reaction,
-        disease_factor,
-    ):
-        # Recalculate this reaction with its disease-specific factor.
-        state = compute_reaction_state(
-            common,
-            ph,
-            spo2,
-            fbs,
-            chol,
-            factor=disease_factor,
-        )
-
-        dg = state["dG"][reaction]
-        entropy = state[
-            "Entropy Flow (J/K/min)"
-        ][reaction]
+    def reaction_component(reaction):
+        dg = reaction_state["dG"][reaction]
+        entropy = reaction_state["Entropy Flow (J/K/min)"][reaction]
 
         ref = refs[reaction]
 
@@ -898,14 +725,10 @@ def compute_patient_dses(
             + entropy_stress
         ) / 5.0
 
-        component = (
-            entropy_stress
-            * all_stress_mean
-            * max(disease_factor, SOFT_FLOOR)
-        )
+        component = entropy_stress * all_stress_mean
 
         return {
-            "Q": state["Q"][reaction],
+            "Q": reaction_state["Q"][reaction],
             "dG (J/mol)": dg,
             "Entropy Flow (J/K/min)": entropy,
             "Metabolic Stress": metabolic_stress,
@@ -918,7 +741,6 @@ def compute_patient_dses(
                 component,
                 SOFT_FLOOR,
             ),
-            "Literature Scenario Factor": disease_factor,
         }
 
     # Build the patient signature for each mapped disease.
@@ -929,17 +751,7 @@ def compute_patient_dses(
         per_reaction = {}
 
         for reaction in reactions:
-            disease_factor = float(
-                factors.get(disease, {}).get(
-                    reaction,
-                    1.0,
-                )
-            )
-
-            detail = reaction_component(
-                reaction,
-                disease_factor,
-            )
+            detail = reaction_component(reaction)
             per_reaction[reaction] = detail
             reaction_values.append(
                 detail["Raw Reaction DSES"]
@@ -1010,14 +822,7 @@ def compute_patient_dses(
 
     # Calculate the full-system entropy diagnostic using the
     # Digital Twin's energy and Gibbs balance.
-    reaction0 = compute_reaction_state(
-        common,
-        ph,
-        spo2,
-        fbs,
-        chol,
-        factor=1.0,
-    )
+    reaction0 = reaction_state
 
     dn_metabolism = (
         common["Chemical Power (W)"] * 60.0
@@ -1114,11 +919,11 @@ def build_or_load_references(workbook_path=None, cache_path=None):
             raise FileNotFoundError(f"Could not download the required literature-conditioned reference workbook from {source_url}: {exc}") from exc
 
     required_keys = {
+        "schema_version",
         "reaction_references",
         "disease_raw_medians",
         "disease_signature_scalars",
         "mapping",
-        "factors",
     }
 
     # Reuse a cache only when it contains the current reference format.
@@ -1127,7 +932,11 @@ def build_or_load_references(workbook_path=None, cache_path=None):
             with open(cache_path, "rb") as f:
                 bundle = pickle.load(f)
 
-            if isinstance(bundle, dict) and required_keys.issubset(bundle.keys()):
+            if (
+                isinstance(bundle, dict)
+                and required_keys.issubset(bundle.keys())
+                and bundle.get("schema_version") == REFERENCE_SCHEMA_VERSION
+            ):
                 return bundle
 
             # Rebuild the cache when it is outdated or cannot be read.
@@ -1144,7 +953,11 @@ def build_or_load_references(workbook_path=None, cache_path=None):
 
     bundle = build_training_references(workbook_path)
 
-    if not isinstance(bundle, dict) or not required_keys.issubset(bundle.keys()):
+    if (
+        not isinstance(bundle, dict)
+        or not required_keys.issubset(bundle.keys())
+        or bundle.get("schema_version") != REFERENCE_SCHEMA_VERSION
+    ):
         raise ValueError(
             "Reference builder returned an incomplete bundle. "
             "Expected keys: "
