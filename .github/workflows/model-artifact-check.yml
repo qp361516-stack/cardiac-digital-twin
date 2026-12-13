@@ -87,6 +87,16 @@ jobs:
                   "Classifier feature names and importances have different lengths."
               )
 
+          import sys
+          sys.path.insert(0, "src")
+          import digital_twin as dt
+
+          references = dt.build_training_references(str(reference_path))
+          if references.get("schema_version") != dt.REFERENCE_SCHEMA_VERSION:
+              raise RuntimeError("Reference workbook returned an incompatible schema.")
+          if set(references["disease_signature_scalars"]) != set(dt.DISEASE_REACTION_MAP):
+              raise RuntimeError("Reference workbook does not cover every mapped disease.")
+
           # Group features according to the exact prefixes used by build_features().
           grouped = {
               "DSES (patient + expected + signed residual)": [],
@@ -135,5 +145,6 @@ jobs:
           print(f"Final classifier classes: {len(classes)}")
           print(f"Expected-DSES feature columns: {len(columns)}")
           print(f"Expected-DSES median entries: {len(medians)}")
+          print(f"Reference workbook loaded; disease signatures: {len(references['disease_signature_scalars'])}")
           print("Both trained estimators loaded successfully.")
           PY
