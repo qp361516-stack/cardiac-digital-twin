@@ -1,1 +1,7 @@
-The expected-DSES Random Forest model is distributed as a large asset in the original turbo-broccoli v1.0 GitHub Release and downloaded by src/app.py when absent. The model-column and median preprocessing artifacts are stored in this folder.
+The Expected-DSES Random Forest and its preprocessing artifacts are included in this folder:
+
+- `disease_dses_rf.joblib` — trained Expected-DSES estimator.
+- `disease_dses_model_columns.joblib` — model input-column order.
+- `disease_dses_model_medians.joblib` — stored median values for preprocessing.
+
+The current application loads these files locally; it does not download them from the original repository.
