@@ -18,15 +18,15 @@ The current application assumes a resting patient; smoking is fixed to **NO**. R
 
 ```text
 src/                  Application and scientific modules
-models/expected_dses/ Expected-DSES preprocessing artifacts
-models/classifiers/   Classifier location (large classifier downloaded from Release)
+models/expected_dses/ Expected-DSES model and preprocessing artifacts
+models/classifiers/   Final 28-class classifier
 models/reference/     Generated reference cache
 models/ecg/           ECG evidence model metadata
 models/legacy/        Small artifacts from the earlier model pipeline
-data/reference/       Reference-workbook download instructions
-data/benchmark/       Benchmark-workbook reference
-docs/                 Documentation and source-document references
-results/              Results-workbook reference
+data/reference/       Bundled literature-conditioned reference workbook
+data/benchmark/       Bundled in-silico benchmark workbook
+docs/                 Code walkthrough and setup guides
+results/              Saved analysis workbook
 tests/                Regression checks
 ```
 
@@ -42,20 +42,23 @@ pip install -r requirements.txt
 streamlit run src/app.py
 ```
 
-On first run, the application downloads the literature-conditioned reference workbook from the original public repository into `data/reference/` and creates a local cache under `models/reference/`. The large Expected-DSES Random Forest is retrieved from the original repository's `v1.0` GitHub Release. The final classifier is retrieved from the exact root-level model file used by the original application. Both are downloaded when they are not available locally. Internet access is therefore required on first run.
+The reference workbook, benchmark workbook, Expected-DSES Random Forest, final 28-class classifier, and preprocessing files are included in this repository. The app reads these files from their local folders and creates a local reference cache under `models/reference/`. It does not download runtime data or models from `turbo-broccoli`. Internet access is only needed for installing Python packages (and for normal GitHub access when cloning the repository).
 
 ## Data and model provenance
 
-The original repository, [turbo-broccoli](https://github.com/qp361516-stack/turbo-broccoli), is retained unchanged as the archival source for the original benchmark workbook, result workbook, research/code documents, per-disease model artifacts, and large Release assets.
+The current application files are bundled in this repository so the main pipeline does not depend on downloading assets from another repository.
 
-- [Literature-conditioned reference workbook](https://github.com/qp361516-stack/turbo-broccoli/blob/main/Cardiac_Disease_Synchronized_Dataset_Patient_1_Literature_Conditioned_CLEAN.xlsx)
-- [In-silico benchmark workbook](https://github.com/qp361516-stack/turbo-broccoli/blob/main/Cardiac_DSES_1000_FullMeanParameters_FIXED.xlsx)
-- [Random Forest results workbook](https://github.com/qp361516-stack/turbo-broccoli/blob/main/RandomForest_DSES_Results%20(3).xlsx)
-- [Colab setup guide](https://github.com/qp361516-stack/turbo-broccoli/blob/main/COLAB%20SET.docx)
-- [Code walkthrough](https://github.com/qp361516-stack/turbo-broccoli/blob/main/code.docx)
-- [Original v1.0 model Release](https://github.com/qp361516-stack/turbo-broccoli/releases/tag/v1.0)
+Included files:
 
-Large binary datasets and model files are intentionally not duplicated in this repository; the running app retrieves the runtime-required files from the original public source. This keeps the clean repository manageable while preserving provenance.
+- `data/reference/cardiac_disease_reference.xlsx` — literature-conditioned reference workbook.
+- `data/benchmark/Cardiac_DSES_1000_FullMeanParameters_FIXED.xlsx` — in-silico benchmark workbook.
+- `models/expected_dses/disease_dses_rf.joblib` — Expected-DSES Random Forest.
+- `models/expected_dses/disease_dses_model_columns.joblib` and `disease_dses_model_medians.joblib` — preprocessing artifacts.
+- `models/classifiers/cardiac_dses_28class_classifier.joblib` — final 28-class classifier.
+- `results/random_forest_dses_results.xlsx` — saved Random Forest results.
+- `docs/code_walkthrough.docx` and `docs/colab_setup_guide.docx` — project documentation.
+
+The files were sourced from the earlier [turbo-broccoli repository](https://github.com/qp361516-stack/turbo-broccoli) and copied into this repository. That repository remains an archival record of earlier code and additional legacy artifacts; it is not a runtime dependency of the current application. Older per-disease Random Forest files and previous application scripts are not copied because the current 28-class pipeline does not load them.
 
 ## DSES calculation and model compatibility
 
@@ -69,7 +72,7 @@ where \(S_{\mathrm{all},k}\) is the arithmetic mean of the metabolic, mechanical
 
 Reaction reference medians, disease-level raw-DSES anchors, and the 1–100 disease signature values are recalculated using the revised formula. Old reference caches are rejected automatically.
 
-The existing Expected-DSES Random Forest and 28-class classifier were trained using the previous DSES calculation. A temporary compatibility mode allows these older artifacts to run while retraining is postponed, but their outputs are **not recalibrated or validated** for the revised DSES features. Disease rankings and probabilities should therefore be treated as experimental, and the earlier 97.20% in-silico benchmark must not be presented as performance of this revised pipeline. The Streamlit app displays this limitation. When retraining is completed, save formula-version metadata (dses_formula_version: 2) with both model pipelines and evaluate the revised system on held-out data before reporting updated performance.
+The existing Expected-DSES Random Forest and 28-class classifier were trained using the previous DSES calculation. The current code can load these artifacts, but their outputs are **not recalibrated or validated** for the revised DSES features. Disease rankings and probabilities should therefore be treated as experimental, and the earlier 97.20% in-silico benchmark must not be presented as performance of this revised pipeline. The classifier module checks formula-version metadata and emits a compatibility warning when the metadata is missing or does not match. When retraining is completed, save formula-version metadata (dses_formula_version: 2) with both model pipelines and evaluate the revised system on held-out data before reporting updated performance.
 
 ## Limitations
 
