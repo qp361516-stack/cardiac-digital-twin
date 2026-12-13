@@ -3,6 +3,7 @@ name: DSES factor-removal regression tests
 on:
   push:
     branches:
+      - main
       - remove-literature-scenario-factor
   pull_request:
     branches:
