@@ -1,1 +1,5 @@
-The final 28-class classifier is downloaded from the original turbo-broccoli v1.0 GitHub Release when absent. Its local canonical filename is cardiac_dses_28class_classifier.joblib.
+The final 28-class classifier is included in this folder as:
+
+`cardiac_dses_28class_classifier.joblib`
+
+It is loaded directly by `src/dses_classifier.py` and the Streamlit application. This is the classifier artifact used by the current application pipeline.
