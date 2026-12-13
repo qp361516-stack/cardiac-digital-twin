@@ -22,11 +22,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - name: Download and load the exact model artifacts used by the app
+      - name: Load the bundled model artifacts and verify required data
         run: |
           python - <<'PY'
           from pathlib import Path
-          import urllib.request
           import joblib
           import sklearn
 
@@ -35,24 +34,29 @@ jobs:
                   f"Expected scikit-learn 1.8.0, found {sklearn.__version__}"
               )
 
-          output = Path(".model-check")
-          output.mkdir(exist_ok=True)
-
-          classifier_url = (
-              "https://raw.githubusercontent.com/qp361516-stack/"
-              "turbo-broccoli/main/"
-              "final_28class_dses_classifier%281%29%20%281%29.joblib"
+          classifier_path = Path(
+              "models/classifiers/cardiac_dses_28class_classifier.joblib"
           )
-          expected_dses_url = (
-              "https://github.com/qp361516-stack/turbo-broccoli/"
-              "releases/download/v1.0/disease_dses_rf.joblib"
+          expected_path = Path(
+              "models/expected_dses/disease_dses_rf.joblib"
+          )
+          reference_path = Path(
+              "data/reference/cardiac_disease_reference.xlsx"
+          )
+          benchmark_path = Path(
+              "data/benchmark/Cardiac_DSES_1000_FullMeanParameters_FIXED.xlsx"
           )
 
-          classifier_path = output / "final_28class_dses_classifier.joblib"
-          expected_path = output / "disease_dses_rf.joblib"
-
-          urllib.request.urlretrieve(classifier_url, classifier_path)
-          urllib.request.urlretrieve(expected_dses_url, expected_path)
+          for required in (
+              classifier_path,
+              expected_path,
+              reference_path,
+              benchmark_path,
+          ):
+              if not required.is_file():
+                  raise FileNotFoundError(
+                      f"Required repository file is missing: {required}"
+                  )
 
           classifier = joblib.load(classifier_path)
           expected_dses_model = joblib.load(expected_path)
