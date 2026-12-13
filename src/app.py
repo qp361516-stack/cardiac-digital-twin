@@ -5,7 +5,6 @@
 from pathlib import Path
 import sys
 import tempfile
-import urllib.request
 import joblib
 
 import numpy as np
@@ -22,19 +21,6 @@ PROJECT_ROOT = BASE_DIR.parent
 
 SEARCH_DIRS = [BASE_DIR, PROJECT_ROOT, PROJECT_ROOT / "models" / "classifiers", PROJECT_ROOT / "models" / "expected_dses", PROJECT_ROOT / "models" / "reference"]
 
-# Download missing model files from the original repository when needed.
-RELEASE_BASE = (
-    "https://github.com/qp361516-stack/turbo-broccoli/"
-    "releases/download/v1.0/"
-)
-RELEASE_ASSETS = {
-    "final_28class_dses_classifier.joblib": (
-        "https://raw.githubusercontent.com/qp361516-stack/turbo-broccoli/main/final_28class_dses_classifier%281%29%20%281%29.joblib"
-    ),
-    "disease_dses_rf.joblib": (
-        RELEASE_BASE + "disease_dses_rf.joblib"
-    ),
-}
 DOWNLOAD_DIR = Path(tempfile.gettempdir()) / "cardiac_dses_models"
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -57,28 +43,6 @@ def resolve_file(filename):
     if cached.exists():
         return cached
     return None
-
-def ensure_release_asset(filename):
-    """Download a known Release asset only when it is not already local."""
-    existing = resolve_file(filename)
-    if existing is not None:
-        return existing, None
-    url = RELEASE_ASSETS.get(filename)
-    if not url:
-        return None, RuntimeError(f"No Release URL configured for {filename}")
-    target = DOWNLOAD_DIR / filename
-    try:
-        urllib.request.urlretrieve(url, target)
-        if not target.exists():
-            raise RuntimeError("Download completed but the model file was not created.")
-        return target, None
-    except Exception as exc:
-        if target.exists():
-            try:
-                target.unlink()
-            except OSError:
-                pass
-        return None, exc
 
 REQUIRED_MODULES = [
     "digital_twin.py",
@@ -103,12 +67,12 @@ for filename in REQUIRED_MODULES:
     else:
         resolved_modules[filename] = path
 
-# Load the Expected-DSES Random Forest, downloading it when needed.
-rf_path, rf_error = ensure_release_asset("disease_dses_rf.joblib")
-if rf_path is not None:
+# Load the Expected-DSES Random Forest from the repository.
+rf_path = resolve_file("disease_dses_rf.joblib")
+if rf_path is None:
+    missing.append("models/expected_dses/disease_dses_rf.joblib")
+else:
     resolved_artifacts["disease_dses_rf.joblib"] = rf_path
-elif rf_error is not None:
-    missing.append(f"pkl+joblib/disease_dses_rf.joblib (Release download failed: {rf_error})")
 
 for filename in [
     "disease_dses_model_columns.joblib",
@@ -120,18 +84,20 @@ for filename in [
     else:
         resolved_artifacts[filename] = path
 
-# Use a local classifier when available; otherwise download the release copy.
+# Load the final classifier from the repository.
 classifier_path = None
 for candidate in CLASSIFIER_CANDIDATES:
     path = resolve_file(candidate)
     if path is not None:
         classifier_path = path
         break
+
 if classifier_path is None:
-    classifier_path, classifier_error = ensure_release_asset("final_28class_dses_classifier.joblib")
-    if classifier_path is None:
-        missing.append(f"pkl+joblib/final_28class_dses_classifier.joblib (Release download failed: {classifier_error})")
-resolved_artifacts["final_28class_dses_classifier.joblib"] = classifier_path
+    missing.append(
+        "models/classifiers/cardiac_dses_28class_classifier.joblib"
+    )
+else:
+    resolved_artifacts["final_28class_dses_classifier.joblib"] = classifier_path
 
 # Feature names can be recovered from the classifier if their file is missing.
 feature_cols_path = None
